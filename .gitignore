@@ -1,0 +1,7 @@
+music/
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+*.tmp
+web/samples/

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sox Box</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="clip"><div id="stage">
+<main class="deck" id="deck">
+    <form class="ytform" id="ytform" autocomplete="off"><input id="yt" type="text" placeholder="YouTube link or search…"><button id="ytgo">ADD</button></form>
+    <div class="ytjobs" id="ytjobs"></div>
+
+  <section class="platter">
+    <div class="ledpanel" id="led"><div class="ledhead" id="ledhead">NO DISC</div><div class="ledlist" id="ledlist"></div></div>
+    <div class="well wr"></div>
+    <div class="disc" id="disc"><div class="sheen"></div><div class="ring"></div><div class="hub"></div></div>
+  </section>
+
+  <section class="mid">
+    <div class="keys">
+      <button class="k">7</button><button class="k">8</button><button class="k">9</button>
+      <button class="k">4</button><button class="k">5</button><button class="k">6</button>
+      <button class="k">1</button><button class="k">2</button><button class="k">3</button>
+      <button class="k" data-m="T">T</button><button class="k">0</button><button class="k" data-m="C">C</button>
+      <button class="k wide" id="enter">ENTER</button>
+    </div>
+
+    <div class="panel">
+      <div class="readouts">
+        <div class="rd"><div class="lbl"><i>TRACK</i><i>INDEX</i><i>MIN</i><i>SEC</i></div><div class="seg" id="d-main"></div></div>
+        <div class="rd"><div class="lbl"><i>VARISPEED</i></div><div class="seg" id="d-vari"></div></div>
+        <div class="rd"><div class="lbl"><i>LINE LEVEL</i></div><div class="seg" id="d-level"></div></div>
+        <div class="vu" id="vu"><i>L R</i><div><b></b><b></b></div></div>
+      </div>
+      <div class="npline"><div class="nowplaying" id="now">NO DISC</div><div class="bpmbox" title="Estimated tempo x current speed"><span class="cl">BPM</span><div class="seg" id="d-bpm"></div></div></div>
+
+      <div class="row3">
+        <div class="cuewrap"><span class="led" id="cl1"></span><span class="cl">CUE</span><button class="pad" data-cue="0">1</button></div>
+        <div class="cuewrap"><span class="led" id="cl2"></span><span class="cl">CUE</span><button class="pad" data-cue="1">2</button></div>
+        <div class="cuewrap"><span class="led" id="cl3"></span><span class="cl">CUE</span><button class="pad" data-cue="2">3</button></div>
+        <div class="cuewrap"><span class="led" id="cl4"></span><span class="cl">CUE</span><button class="pad" data-cue="3">4</button></div>
+        <div class="cuewrap"><span class="led" id="cl5"></span><span class="cl">CUE</span><button class="pad" data-cue="4">5</button></div>
+        <div class="kn"><span class="cl">VARISPEED</span><div class="knob big" id="k-vari"></div></div>
+        <div class="kn"><span class="cl">LEVEL</span><div class="knob small" id="k-level"></div></div>
+      </div>
+
+      <div class="row4">
+        <div class="jogwrap"><div class="jogslot"><div class="jog" id="jog"></div></div><span class="cl">JOG</span></div>
+        <button class="tb dark" id="prev">⏮</button>
+        <button class="tb dark" id="next">⏭</button>
+        <button class="tb light" id="stop">STOP</button>
+        <button class="tb blue" id="play">PLAY</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="rack">
+    <div class="fxhead"><span>LIVE SOX RACK</span><div class="utils">
+      <button class="ub" id="b-add" title="Add audio files">+ FILES</button>
+      <button class="ub" id="b-lock" title="Pitch lock: speed changes without changing pitch">PITCH LOCK</button>
+      <button class="ub" id="b-rev">REV</button>
+      <button class="ub" id="b-loop" title="Looper: press to set IN, press to set OUT and loop, press to release">LOOP</button>
+      <button class="ub sq" id="b-sq" title="Toggle: bypass the whole rack (pitch, filter, chorus, echo, reverb). Hotkey: X">SQUELCH</button>
+      <button class="ub rec" id="b-rec">● REC</button>
+      <button class="ub" id="b-reset">RESET</button>
+    </div></div>
+    <div class="fxgrid" id="fxgrid"></div>
+  </section>
+</main>
+</div></div>
+<input type="file" id="file" accept="audio/*,video/*" multiple hidden>
+<div class="legendwrap" id="legendwrap" hidden><aside class="legend" id="legend">
+  <h2>CONTROLS <span class="x">/ or Esc to close</span></h2>
+  <div class="cols">
+    <section><h3>Keyboard</h3><dl>
+      <dt>/</dt><dd>show / hide this legend (playback keeps running)</dd>
+      <dt>Space</dt><dd>play / pause</dd>
+      <dt>S</dt><dd>stop (rewind)</dd>
+      <dt>N · P</dt><dd>next / previous track</dd>
+      <dt>← →</dt><dd>seek −5 s / +5 s</dd>
+      <dt>↑ ↓</dt><dd>varispeed +1 / −1</dd>
+      <dt>[ · ] · \</dt><dd>pitch −1 / +1 semitone · reset pitch</dd>
+      <dt>K</dt><dd>pitch lock on/off</dd>
+      <dt>E</dt><dd>switch pitch engine (Signalsmith ↔ SoundTouch) to A/B by ear</dd>
+      <dt>B</dt><dd>BPM half/double-time fix: auto → ×2 → ÷2</dd>
+      <dt>V</dt><dd>reverse</dd>
+      <dt>L</dt><dd>looper: set IN → set OUT &amp; loop → release</dd>
+      <dt>X</dt><dd>SQUELCH on/off: bypass pitch, filter and all effects</dd>
+      <dt>R</dt><dd>record on/off (saves AIFF)</dd>
+      <dt>, · .</dt><dd>cue trim −5 / +5 ms (default −300 ms; remembered)</dd>
+      <dt>1 – 5</dt><dd>CUE pads: set (empty) / jump (set)</dd>
+      <dt>Shift + 1 – 5</dt><dd>set the cue here (overwrite)</dd>
+      <dt>Alt + 1 – 5</dt><dd>clear that cue</dd>
+    </dl></section>
+    <section><h3>Mouse &amp; touch</h3><dl>
+      <dt>BPM display</dt><dd>detected track tempo × current speed, live</dd>
+      <dt>LED list row</dt><dd>play that track</dd>
+      <dt>Knobs</dt><dd>drag up/down · Shift = fine · scroll · double-click = reset</dd>
+      <dt>CUE pad</dt><dd>press = set / jump · paused: hold to audition</dd>
+      <dt>Alt-click · right-click</dt><dd>clear a cue (touch: tap C, then the pad)</dd>
+      <dt>JOG lever</dt><dd>drag: search forward / back, springs to centre</dd>
+      <dt>Keypad</dt><dd>digits + ENTER = track · T twice = time (MMSS) · C = clear</dd>
+      <dt>+ FILES · drop</dt><dd>add local audio to the end of the disc</dd>
+      <dt class="srv">Top field</dt><dd class="srv">paste a YouTube link: audio is fetched in the background · or type words to search the library: Enter adds every match to the disc</dd>
+      <dt>PITCH LOCK · REV</dt><dd>speed without pitch change · backwards</dd>
+      <dt>LOOP</dt><dd>looper: 1st press = IN, 2nd = OUT and loop (all knobs stay live), 3rd = release</dd>
+      <dt>SQUELCH</dt><dd>toggle: pitch shift, filter, chorus, echo and reverb all bypassed (knobs keep adjusting); VARISPEED stays</dd>
+      <dt>REC · RESET</dt><dd>capture output · restore all knobs</dd>
+    </dl></section>
+  </div>
+</aside></div>
+<button class="hintbtn" id="legendbtn" title="Show the controls legend">controls · press /</button>
+<script type="module" src="app.js"></script>
+</body>
+</html>
