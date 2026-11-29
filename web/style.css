@@ -139,3 +139,10 @@ html{overflow-x:hidden}#clip{width:100%;overflow:hidden}
 .rack.squelched .fxk .ro{opacity:.6}
 
 body.noserver .srv{display:none}
+
+.ledpanel{display:flex;flex-direction:column}
+.ledlist{height:auto;flex:1;min-height:0}
+.ledfoot{flex:none;margin-top:4px;padding-top:5px;border-top:1px solid #ff2a1a55;font:700 10px/14px "Courier New",ui-monospace,monospace;color:#ff2a1a;opacity:.6;letter-spacing:.06em;cursor:pointer;white-space:nowrap}
+.ledfoot:hover{opacity:1}
+.ledpanel.empty .ledfoot{display:none}
+.deck.drag .ledfoot{color:#ffcc00;opacity:1}

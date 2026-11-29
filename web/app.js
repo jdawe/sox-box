@@ -360,6 +360,7 @@ let ledKey = null, serverOk = true; // serverOk=false when hosted as a plain sta
 function renderLed(highlightOnly) {
   const box = $('#ledlist'), n = T.tracks.length;
   const total = T.tracks.reduce((s, t) => s + dur(t), 0);
+  $('#led').classList.toggle('empty', !n); // the footer "add files" row only shows once there are tracks (the empty disc has its own hints)
   $('#ledhead').textContent = n ? `TOC  ${pad(n, 2)} TRK  ${total >= 3600 ? Math.floor(total / 3600) + ':' : ''}${fmtT(total % 3600)}` : 'NO DISC';
   const key = T.tracks.map((t) => t.name + (t.dur | 0)).join('|');
   if (!n) {
@@ -578,6 +579,7 @@ for (const [label, key, cfg] of fx) {
 $('#play').onclick = play; $('#stop').onclick = stop;
 $('#prev').onclick = prevTrack; $('#next').onclick = () => nextTrack(false);
 $('#b-add').onclick = () => $('#file').click();
+$('#ledfoot').onclick = () => $('#file').click();
 $('#file').onchange = (e) => { addFiles([...e.target.files]); e.target.value = ''; };
 $('#b-lock').onclick = () => { S.tape = !S.tape; applyRate(); ui(); };
 $('#b-rev').onclick = () => { S.rev = !S.rev; if (T.playing) startSource(); ui(); };
