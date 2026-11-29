@@ -41,12 +41,33 @@ function saveCues(tr) { const k = tr.id != null ? 'id:' + tr.id : 'f:' + tr.name
 
 /* ---------- audio graph ---------- */
 let initP;
+// Phones: iOS mutes Web Audio when the ringer switch is silent, and Safari/Chrome keep the context suspended until it is woken inside a tap.
+// unlockAudio() runs on every gesture: it switches the page's audio session to "playback", loops a silent <audio> element (the classic
+// iOS unmute trick) and resumes the context.
+let unmuteEl = null;
+function unlockAudio() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+  try {
+    if (!unmuteEl) {
+      const sr = 8000, n = 800, buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf); // 0.1 s of 16-bit silence
+      const S = (o, s) => [...s].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
+      S(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); S(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+      dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); S(36, 'data'); dv.setUint32(40, n * 2, true);
+      unmuteEl = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+      unmuteEl.loop = true; unmuteEl.setAttribute('playsinline', ''); unmuteEl.setAttribute('x-webkit-airplay', 'deny'); unmuteEl.disableRemotePlayback = true;
+    }
+    if (unmuteEl.paused) unmuteEl.play().catch(() => {});
+  } catch {}
+  if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+}
+['pointerdown', 'touchend', 'click', 'keydown'].forEach((ev) => addEventListener(ev, unlockAudio, { capture: true, passive: true }));
 async function initAudio() {
-  if (ctx) { if (ctx.state === 'suspended') await ctx.resume(); return; }
-  return (initP ??= buildAudio());
+  if (ctx) { if (ctx.state !== 'running') await ctx.resume(); return; }
+  return (initP ??= buildAudio().catch((e) => { initP = null; console.error('audio init failed', e); setNow('AUDIO ENGINE FAILED: ' + (e && e.message || e)); throw e; }));
 }
 async function buildAudio() {
-  const c0 = new AudioContext({ latencyHint: 'interactive' });
+  const c0 = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  c0.resume().catch(() => {}); unlockAudio(); // still inside the tap that started playback
   worklet = !!c0.audioWorklet; // undefined on plain-http pages (not a secure context)
   if (worklet && ENGINE_PREF !== 'soundtouch') {
     try {
@@ -56,7 +77,8 @@ async function buildAudio() {
     } catch (e) { console.warn('Signalsmith engine unavailable; using SoundTouch', e); ss = null; }
   }
   if (worklet) await SoundTouchNode.register(c0, './vendor/soundtouch-processor.js'); // always: the engines can be switched live with E
-  ctx = c0; // publish only once the worklet is registered (synchronous graph build follows)
+  ctx = c0; ctx.onstatechange = () => { if (ctx.state === 'running') ui(); else if (T.playing) setNow('SOUND PAUSED BY THE BROWSER — TAP ANYWHERE TO RESUME'); };
+  // publish only once the worklet is registered (synchronous graph build follows)
   if (!worklet) setNow('BASIC MODE (no HTTPS): pitch tied to speed, no pitch lock');
   const g = () => ctx.createGain();
   N.hp = ctx.createBiquadFilter(); N.hp.type = 'highpass'; N.hp.Q.value = 0.7;
@@ -255,6 +277,7 @@ async function play() {
   const tr = cur(); if (!tr.buffer) { setNow('LOADING ' + tr.name + '…'); await ensureBuffer(tr); if (cur() !== tr) return; }
   if (tr.partial && !tr.loading) ensureBuffer(tr);
   T.playing = true; startSource(); ui(); prefetch();
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
 }
 function pause() { T.playing = false; stopSource(); ui(); }
 function stop() { cancelLoop(); T.playing = false; stopSource(); T.pos = 0; ui(); }
@@ -787,4 +810,4 @@ function tick(now) {
 requestAnimationFrame(tick);
 ui(); initDisc();
 
-window.deck = { setEngine, get engine() { return engine; }, get ss() { return ss; }, analyzeBpm, loop, loopPress, heardPos, posNow, addFiles, play, pause, stop, seek, S, T, K, get ctx() { return ctx; }, get st() { return st; }, get N() { return N; } };
+window.deck = { get unmute() { return unmuteEl; }, setEngine, get engine() { return engine; }, get ss() { return ss; }, analyzeBpm, loop, loopPress, heardPos, posNow, addFiles, play, pause, stop, seek, S, T, K, get ctx() { return ctx; }, get st() { return st; }, get N() { return N; } };
