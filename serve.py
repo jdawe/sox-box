@@ -4,13 +4,13 @@
   python3 serve.py --music ~/Music            # http://127.0.0.1:8831
   DECK_HOST=0.0.0.0 python3 serve.py          # expose on your network (see README security note)
 
-Optional tools: ffprobe (track lengths), ffmpeg (20 s head clips for instant starts), yt-dlp (YouTube import).
+Optional tools: ffprobe (track lengths), ffmpeg (60 s head clips for instant starts), yt-dlp (YouTube import).
 
 API
   GET  /lib/tracks[?all=1]   library as JSON: [{id,title,kind,project,created_at,dur}]
   GET  /lib/tracks?q=WORDS   search (all words must match title/project/kind); ?ids=a,b fetches specific tracks
   GET  /lib/file?id=ID       the audio file
-  GET  /lib/head?id=ID       first 20 s of the file (needs ffmpeg), for fast starts
+  GET  /lib/head?id=ID       first 60 s of the file (needs ffmpeg), for fast starts
   POST /lib/add {"url":...}  queue a YouTube audio download (needs yt-dlp)
   GET  /lib/jobs             download job status
 
@@ -30,6 +30,7 @@ FFPROBE = shutil.which("ffprobe", path=ENV["PATH"])
 FFMPEG = shutil.which("ffmpeg", path=ENV["PATH"])
 YTDLP = shutil.which("yt-dlp", path=ENV["PATH"])
 HEADS = os.path.join(tempfile.gettempdir(), "sox-box-heads")
+HEAD_SECONDS = 60  # head clip length; long enough for the full decode to land before the clip runs out
 YT_FORMAT = os.environ.get("DECK_YT_FORMAT", "wav")
 YT_RE = re.compile(r"^https?://((www|m|music)\.)?(youtube\.com|youtu\.be)/\S+$")
 
@@ -147,7 +148,7 @@ def do_job(j):
         src = PROVIDER.file(tid) or path
         j["track"] = {"id": tid, "title": title, "dur": probe_duration(src)}
         if FFMPEG:
-            try: make_head(tid, src)  # pre-cut the 20 s head clip so the first play is instant
+            try: make_head(tid, src)  # pre-cut the head clip so the first play is instant
             except Exception: pass
         j["status"] = "added"; j["state"] = "done"
     except Exception as e:
@@ -168,10 +169,10 @@ def recent_jobs():
 
 def make_head(tid, src):
     os.makedirs(HEADS, exist_ok=True)
-    out = os.path.join(HEADS, f"{tid}{os.path.splitext(src)[1].lower()}")
+    out = os.path.join(HEADS, f"{tid}-{HEAD_SECONDS}s{os.path.splitext(src)[1].lower()}")  # length in the name: old clips are not reused
     if not os.path.isfile(out) or os.path.getmtime(out) < os.path.getmtime(src):
         tmp = out + ".tmp" + os.path.splitext(src)[1].lower()
-        subprocess.run([FFMPEG, "-v", "error", "-y", "-i", src, "-t", "20", "-c", "copy", tmp], timeout=30, env=ENV)
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-i", src, "-t", str(HEAD_SECONDS), "-c", "copy", tmp], timeout=30, env=ENV)
         if os.path.isfile(tmp): os.replace(tmp, out)
     return out if os.path.isfile(out) else None
 

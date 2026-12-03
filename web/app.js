@@ -249,7 +249,7 @@ function startSource() {
 }
 const dur = (tr) => (tr?.partial ? tr.dur : tr?.buffer ? tr.buffer.duration : tr?.dur || 0);
 const LONG = 480; // seconds: longer library tracks are not pre-decoded as neighbours (too much memory)
-const HEAD_MIN = 120; // seconds: library tracks longer than this start from a 20 s head clip while the full file decodes
+const HEAD_MIN = 120; // seconds: library tracks longer than this start from a 60 s head clip while the full file decodes
 async function ensureHead(tr) {
   const r = await fetch('/lib/head?id=' + tr.id); if (!r.ok) throw new Error('no head');
   const b = await ctx.decodeAudioData(await r.arrayBuffer()); tr.buffer = b; tr.partial = true; tr.headDur = b.duration; return b;
@@ -264,7 +264,7 @@ function ensureBuffer(tr) { // full decode, deduplicated; swaps a head clip for 
       tr.buffer = full; tr.dur = full.duration; tr.partial = false; tr.revBuf = null;
       if (cur() === tr && T.playing && !T.src) startSource(); // resume after a head clip ran out / reverse was waiting
       else if (cur() === tr && T.playing && T.src) { /* head still playing: swap in place at the same position */ startSource(); }
-      evict(); ui(); return full;
+      evict(); ui(); if (cur() === tr) prefetch(); return full; // neighbours decode only once the current track is complete
     } finally { tr.loading = null; }
   })());
 }
@@ -285,7 +285,7 @@ function seek(t) {
   const d = dur(cur()); T.pos = clamp(t, 0, Math.max(0, d - 0.01));
   if (T.playing) startSource();
 }
-function prefetch() { if (!ctx) return; [T.idx + 1, T.idx - 1].forEach((k) => { const n = T.tracks[k]; if (n && !n.buffer && !n.loading && (n.dur || 0) <= LONG) ensureBuffer(n).catch(() => {}); }); }
+function prefetch() { if (!ctx || cur()?.partial) return; [T.idx + 1, T.idx - 1].forEach((k) => { const n = T.tracks[k]; if (n && !n.buffer && !n.loading && (n.dur || 0) <= LONG) ensureBuffer(n).catch(() => {}); }); }
 async function loadTrack(i, autoplay = true) {
   if (i < 0 || i >= T.tracks.length) return;
   cancelLoop(); T.idx = i; T.pos = 0; stopSource(); T.playing = false; ui(); renderLed();
@@ -560,12 +560,13 @@ function cancelLoop() {
 }
 
 /* ---------- knobs ---------- */
+const SET_KEY = 'deck.settings.v1'; let setTm, setReady = false; // settings persistence state; declared before the knobs bind (bindKnob calls set() immediately)
 function bindKnob(el, cfg, roEl) {
   let v = cfg.def;
   const snap = (x, fine) => { const s = fine ? cfg.fine : cfg.step; return clamp(Math.round(x / s) * s, cfg.min, cfg.max); };
   const set = (nv) => {
     v = +nv.toFixed(3); el.style.setProperty('--a', (-135 + 270 * (v - cfg.min) / (cfg.max - cfg.min)) + 'deg');
-    cfg.onChange(v); if (roEl) roEl.textContent = cfg.fmt(v);
+    cfg.onChange(v); if (roEl) roEl.textContent = cfg.fmt(v); saveSettings();
   };
   let y0, v0;
   el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); y0 = e.clientY; v0 = v; e.preventDefault(); });
@@ -604,10 +605,13 @@ $('#prev').onclick = prevTrack; $('#next').onclick = () => nextTrack(false);
 $('#b-add').onclick = () => $('#file').click();
 $('#ledfoot').onclick = () => $('#file').click();
 $('#file').onchange = (e) => { addFiles([...e.target.files]); e.target.value = ''; };
-$('#b-lock').onclick = () => { S.tape = !S.tape; applyRate(); ui(); };
-$('#b-rev').onclick = () => { S.rev = !S.rev; if (T.playing) startSource(); ui(); };
+$('#b-lock').onclick = () => { S.tape = !S.tape; applyRate(); ui(); saveSettings(); };
+$('#b-rev').onclick = () => { S.rev = !S.rev; if (T.playing) startSource(); ui(); saveSettings(); };
 $('#b-loop').onclick = (e) => loopPress(e.timeStamp);
 $('#b-reset').onclick = () => { for (const k in K) K[k].set({ vari: 100, level: 100 }[k] ?? fx.find((f) => f[1] === k)[2].def); S.tape = true; S.rev = false; setSquelch(false); cancelLoop(); if (T.playing) startSource(); ui(); };
+
+// Settings persist across reloads: every knob plus the LOCK / REV / SQUELCH toggles. Saved debounced on change, restored once the knobs are bound.
+function saveSettings() { if (!setReady) return; clearTimeout(setTm); setTm = setTimeout(() => { try { localStorage.setItem(SET_KEY, JSON.stringify(S)); } catch {} }, 250); }
 
 
 // ---- CUE pads ----
@@ -728,6 +732,7 @@ function setSquelch(on) {
   }
   applyFilter(); applyEcho(); applyRate(); // filter opens, echo feedback empties, pitch shift is bypassed while squelched
   $('#b-sq').classList.toggle('on', S.squelch); document.querySelector('.rack').classList.toggle('squelched', S.squelch);
+  saveSettings();
 }
 $('#b-sq').onclick = () => setSquelch();
 
@@ -791,7 +796,7 @@ function tick(now) {
     if (T.playing && T.src) { T.pos = posNow(); }
     else if (jogActive()) { T.pos = clamp(T.pos + dt * playRate() * (T.jog < 0 ? -1 : 1) * 1, 0, dur(tr)); }
     const d = dur(tr);
-    if (T.playing && tr.partial && T.src && T.pos >= tr.headDur - 0.05) stopSource(); // head clip exhausted; full decode will resume
+    if (T.playing && tr.partial && T.src && T.pos >= tr.headDur - 0.05) { stopSource(); setNow('LOADING FULL TRACK…'); if (!tr.loading) ensureBuffer(tr).catch(() => setNow('LOAD FAILED: ' + tr.name)); } // head clip exhausted; full decode resumes playback (retry if the first fetch failed)
     if (T.playing) {
       if (T.pos >= d) { T.pos = d; nextTrack(true); }
       else if (T.pos <= 0 && sign < 0) { T.pos = 0; stop(); }
@@ -808,6 +813,16 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
+(() => {
+  let sv = null; try { sv = JSON.parse(localStorage.getItem(SET_KEY) || 'null'); } catch {}
+  if (sv && typeof sv === 'object') {
+    for (const k in K) if (typeof sv[k] === 'number' && isFinite(sv[k])) K[k].set(sv[k]);
+    if (typeof sv.tape === 'boolean') S.tape = sv.tape;
+    if (typeof sv.rev === 'boolean') S.rev = sv.rev;
+    if (sv.squelch === true) setSquelch(true);
+  }
+  setReady = true;
+})();
 ui(); initDisc();
 
 window.deck = { get unmute() { return unmuteEl; }, setEngine, get engine() { return engine; }, get ss() { return ss; }, analyzeBpm, loop, loopPress, heardPos, posNow, addFiles, play, pause, stop, seek, S, T, K, get ctx() { return ctx; }, get st() { return st; }, get N() { return N; } };

@@ -18,7 +18,7 @@ Python 3.8+ and a modern browser (Chrome, Edge, Safari, Firefox). No dependencie
 | tool | enables |
 | --- | --- |
 | `ffprobe` | track lengths in the track list |
-| `ffmpeg` | 20 s "head clips" so long tracks start instantly while the full file decodes |
+| `ffmpeg` | 60 s "head clips" so long tracks start instantly while the full file decodes |
 | `yt-dlp` | YouTube import: paste a link in the top field, the audio is fetched in the background and put on the disc |
 
 ## Optional sample tracks
